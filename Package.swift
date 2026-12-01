@@ -332,6 +332,8 @@ let cmlx = Target.target(
         .headerSearchPath("mlx"),
         .headerSearchPath("mlx-c"),
         .headerSearchPath("mlx-generated/cuda"),
+        // Match mlx's CMake Release build, which compiles with -DNDEBUG.
+        .define("NDEBUG", .when(configuration: .release)),
     ],
     cxxSettings: cxxSettings + [
         .headerSearchPath("mlx"),
@@ -339,6 +341,11 @@ let cmlx = Target.target(
         .headerSearchPath("json/single_include/nlohmann"),
         .headerSearchPath("fmt/include"),
         .define("MLX_VERSION", to: "\"0.32.0\""),
+        // Without NDEBUG, release builds keep mlx's debug-only checks
+        // (Metal graph verification, allocation tracking, output checks)
+        // on every op. Every Cmlx source must see the same value:
+        // mlx/allocator.h changes the Allocator layout under NDEBUG.
+        .define("NDEBUG", .when(configuration: .release)),
         .disableWarning("shorten-64-to-32"),
     ],
     linkerSettings: linkerSettings,
