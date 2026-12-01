@@ -74,7 +74,6 @@ for x in \
     primitives.h \
     backend/metal/device.h \
     backend/metal/resident.h \
-    backend/common/metal_kernel.h \
     backend/common/utils.h \
     backend/cpu/encoder.h \
     backend/gpu/eval.h

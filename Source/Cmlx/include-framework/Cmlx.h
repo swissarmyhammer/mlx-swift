@@ -41,7 +41,6 @@
 #include <Cmlx/mlx-primitives.h>
 #include <Cmlx/mlx-backend-metal-device.h>
 #include <Cmlx/mlx-backend-metal-resident.h>
-#include <Cmlx/mlx-backend-common-metal_kernel.h>
 #include <Cmlx/mlx-backend-common-utils.h>
 #include <Cmlx/mlx-backend-cpu-encoder.h>
 #include <Cmlx/mlx-backend-gpu-eval.h>
