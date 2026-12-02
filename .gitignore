@@ -92,3 +92,7 @@ iOSInjectionProject/
 
 # VS Code
 .vscode/
+
+# Local tool caches (code index, sah)
+.code-context/
+.sah/

@@ -88,3 +88,8 @@ SWIFT_OPTIMIZATION_LEVEL[config=Debug] = -Onone
 SWIFT_VERSION = 5.0
 VERSIONING_SYSTEM = apple-generic
 VERSION_INFO_PREFIX = 
+
+// Local tool caches (code index, sah) live in hidden folders inside the
+// synchronized source folders. Keep them out of every build phase, or their
+// files collide as framework resources ("Multiple commands produce index.db").
+EXCLUDED_SOURCE_FILE_NAMES = $(inherited) */.code-context/* */.sah/*
