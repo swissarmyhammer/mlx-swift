@@ -371,7 +371,7 @@ public final class Stream: @unchecked Sendable, Equatable {
     /// See also ``Device/withDefaultDevice(_:_:)-17vjl`` which can change the default device
     /// without creating new scoped Streams.
     public static func withNewDefaultStream<R>(
-        device: Device? = nil, _ body: () async throws -> R
+        device: Device? = nil, _ body: nonisolated(nonsending) () async throws -> R
     ) async rethrows -> R {
         let streams = localStreams ?? globalStreams
         let device = device ?? streams.defaultStream.device
@@ -393,7 +393,7 @@ public final class Stream: @unchecked Sendable, Equatable {
 
     /// Implementation for ``Device/withDefaultDevice(_:_:)``
     static func withNewDefaultDevice<R>(
-        device: Device, _ body: () async throws -> R
+        device: Device, _ body: nonisolated(nonsending) () async throws -> R
     ) async rethrows -> R {
         let pair = StreamPairPromise(
             parent: localStreams ?? globalStreams, device: device)
