@@ -1,3 +1,4 @@
+#pragma clang diagnostic ignored "-Wc++17-extensions"
 // Copyright © 2026 Apple Inc.
 
 #include "utils.h"

@@ -1,3 +1,4 @@
+#pragma clang diagnostic ignored "-Wc++17-extensions"
 #include "gated_delta_update.h"
 #include "utils.h"
 

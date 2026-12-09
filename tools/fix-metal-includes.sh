@@ -112,3 +112,19 @@ for src in ${HEADERS} ${KERNELS}; do
 
     done < <(grep -E -o "${PATTERN}" "${dest}")
 done
+
+# third pass: silence the C++17 extension warnings of the Metal compiler.
+# The kernel headers use C++17 syntax (static_assert without message, `if constexpr`,
+# inline variables); upstream's CMake passes -Wno-c++17-extensions to `metal`, but a
+# SwiftPM dependency cannot pass flags, so the .metal sources carry the pragma instead.
+# The pragma is idempotent: it is added once, as the first line of each kernel file.
+PRAGMA='#pragma clang diagnostic ignored "-Wc++17-extensions"'
+for src in ${KERNELS}; do
+    relative_path=${src#"$KERNELS_DIR"/}
+    dest=${OUTPUT_DIR}/${relative_path}
+    if ! grep -qF "${PRAGMA}" "${dest}"; then
+        { echo "${PRAGMA}"; cat "${dest}"; } > "${dest}.tmp"
+        touch -r "${dest}" "${dest}.tmp"
+        mv "${dest}.tmp" "${dest}"
+    fi
+done

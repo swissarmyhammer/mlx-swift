@@ -1,3 +1,4 @@
+#pragma clang diagnostic ignored "-Wc++17-extensions"
 #include <metal_stdlib>
 
 // clang-format off
