@@ -2,6 +2,7 @@
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 // Copyright © 2024 Apple Inc.
 
+import Foundation
 import PackageDescription
 
 #if os(Linux)
@@ -268,6 +269,14 @@ let noCudaCmlxExcludes = [
     ]
 #endif
 
+// A CMake build of the mlx submodule lands in mlx/build (ignored by git, but not by
+// SwiftPM): keep it out of the target when it exists. Excluding a path that does not
+// exist makes SwiftPM warn, so the exclude is only added when the directory is there.
+let mlxLocalBuildExcludes =
+    FileManager.default.fileExists(
+        atPath: Context.packageDirectory + "/Source/Cmlx/mlx/build")
+    ? ["mlx/build"] : []
+
 let cmlx = Target.target(
     name: "Cmlx",
     path: "Source/Cmlx",
@@ -294,7 +303,6 @@ let cmlx = Target.target(
         // mlx files that are not part of the build
         "mlx/ACKNOWLEDGMENTS.md",
         "mlx/CMakeLists.txt",
-        "mlx/CODE_OF_CONDUCT.md",
         "mlx/CONTRIBUTING.md",
         "mlx/LICENSE",
         "mlx/MANIFEST.in",
@@ -308,7 +316,6 @@ let cmlx = Target.target(
         "mlx/python",
         "mlx/setup.py",
         "mlx/tests",
-        "mlx/build",
 
         // build variants (we are opting _out_ of these)
         "mlx/mlx/io/no_safetensors.cpp",
@@ -327,7 +334,7 @@ let cmlx = Target.target(
         "mlx/mlx/distributed/nccl/nccl.cpp",
         "mlx/mlx/distributed/jaccl/jaccl.cpp",
         "mlx/mlx/distributed/jaccl/lib",
-    ],
+    ] + mlxLocalBuildExcludes,
     cSettings: [
         .headerSearchPath("mlx"),
         .headerSearchPath("mlx-c"),
@@ -465,24 +472,36 @@ let package = Package(
             name: "Example1",
             dependencies: ["MLX"],
             path: "Source/Examples",
+            exclude: [
+                "Tutorial.swift",
+                "CustomFunctionExample.swift",
+                "CustomFunctionExampleSimple.swift",
+            ],
             sources: ["Example1.swift"]
         ),
         .executableTarget(
             name: "Tutorial",
             dependencies: ["MLX"],
             path: "Source/Examples",
+            exclude: [
+                "Example1.swift",
+                "CustomFunctionExample.swift",
+                "CustomFunctionExampleSimple.swift",
+            ],
             sources: ["Tutorial.swift"]
         ),
         .executableTarget(
             name: "CustomFunctionExample",
             dependencies: ["MLX"],
             path: "Source/Examples",
+            exclude: ["Example1.swift", "Tutorial.swift", "CustomFunctionExampleSimple.swift"],
             sources: ["CustomFunctionExample.swift"]
         ),
         .executableTarget(
             name: "CustomFunctionExampleSimple",
             dependencies: ["MLX"],
             path: "Source/Examples",
+            exclude: ["Example1.swift", "Tutorial.swift", "CustomFunctionExample.swift"],
             sources: ["CustomFunctionExampleSimple.swift"]
         ),
         // Deterministic reproduction of the CompiledFunction/evalLock
