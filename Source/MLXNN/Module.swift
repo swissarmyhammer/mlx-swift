@@ -341,9 +341,6 @@ open class Module {
                     }
                 }
                 return isAllNone ? .none : .array(result)
-
-            default:
-                fatalError("Unexpected leaf \(vk) = \(v)")
             }
         }
 
@@ -1555,9 +1552,9 @@ public enum ModuleValue {
 
     public var wrappedValue: T {
         get {
-            // note: this gives a warning but it does in fact do something
-            // in the case where this is e.g. ParameterInfo<MLXArray?>
-            if let value = value as? T {
+            // the cast through Any matters when T is optional, e.g. ParameterInfo<MLXArray?>:
+            // a nil `value` still succeeds as `T` (nil) instead of reaching the `!` below
+            if let value = (value as Any) as? T {
                 return value
             } else {
                 return value!
@@ -1705,9 +1702,9 @@ private protocol TypeErasedSetterProvider {
 
     public var wrappedValue: T {
         get {
-            // note: this gives a warning but it does in fact do something
-            // in the case where this is e.g. ModuleInfo<Linear?>
-            if let module = module as? T {
+            // the cast through Any matters when T is optional, e.g. ModuleInfo<Linear?>:
+            // a nil `module` still succeeds as `T` (nil) instead of reaching the `!` below
+            if let module = (module as Any) as? T {
                 return module
             } else {
                 return module!
