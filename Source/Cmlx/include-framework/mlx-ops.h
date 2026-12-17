@@ -385,9 +385,14 @@ MLX_API array matrix_transpose(const array& a, StreamOrDevice s = {});
 MLX_API array
 swapaxes(const array& a, int axis1, int axis2, StreamOrDevice s = {});
 
-/** Move an axis of an array. */
+/** Move axes of an array to new positions. */
 MLX_API array
 moveaxis(const array& a, int source, int destination, StreamOrDevice s = {});
+MLX_API array moveaxis(
+    const array& a,
+    const std::vector<int>& source,
+    const std::vector<int>& destination,
+    StreamOrDevice s = {});
 
 /** Pad an array with a constant value */
 MLX_API array
@@ -891,6 +896,16 @@ MLX_API array searchsorted(
     const array& sorted_sequence,
     const array& values,
     const std::string& side = "left",
+    StreamOrDevice s = {});
+
+/**
+ * Find the indices of `values` in `sorted_sequence` using a `sorter`.
+ */
+MLX_API array searchsorted(
+    const array& sorted_sequence,
+    const array& values,
+    const std::string& side,
+    const array& sorter,
     StreamOrDevice s = {});
 
 /** Returns topk elements of the flattened array. */
@@ -1619,7 +1634,20 @@ MLX_API array quantized_matmul(
     std::optional<int> group_size = std::nullopt,
     std::optional<int> bits = std::nullopt,
     const std::string& mode = "affine",
+    const std::optional<array>& global_scale = std::nullopt,
     StreamOrDevice s = {});
+
+/** Signature before global_scale, for callers such as mlx-c v0.8.0. */
+MLX_API array quantized_matmul(
+    const array& x,
+    const array& w,
+    const array& scales,
+    const std::optional<array>& biases,
+    bool transpose,
+    std::optional<int> group_size,
+    std::optional<int> bits,
+    const std::string& mode,
+    StreamOrDevice s);
 
 /** Quantize a matrix along its last axis */
 MLX_API std::vector<array> quantize(

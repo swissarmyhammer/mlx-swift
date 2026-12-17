@@ -34,6 +34,9 @@ import PackageDescription
     let cudaTargets: [Target] = []
 #endif
 
+/// Leaves out mlx's debug-only checks in release builds, as its CMake build does.
+let releaseWithoutDebugChecks: CXXSetting = .define("NDEBUG", .when(configuration: .release))
+
 /// Additional include roots for the CUDA build, colon-separated.
 ///
 /// The CMake build fetches cudnn-frontend and CUTLASS itself, but SwiftPM has no
@@ -167,6 +170,8 @@ let noCudaCmlxExcludes = [
                 .unsafeFlags(["-I/usr/local/cuda/include"]),
                 .unsafeFlags(["-I\(cudaCcclDir)"]),
                 .define("MLX_CCCL_DIR", to: "\"\(cudaCcclDir)\""),
+                // No NDEBUG here: the CudaBuild plugin compiles the .cu files without it, and
+                // mlx's Allocator has debug-only members, so both halves must agree.
             ] + extraCudaIncludePaths.map { .unsafeFlags(["-I\($0)"]) }
 
         linkerSettings = [
@@ -208,7 +213,7 @@ let noCudaCmlxExcludes = [
 
             ] + noMetalCmlxExcludes + noCudaCmlxExcludes
 
-        cxxSettings = []
+        cxxSettings = [releaseWithoutDebugChecks]
 
         linkerSettings = [
             .linkedLibrary("gfortran", .when(platforms: [.linux])),
@@ -236,6 +241,10 @@ let noCudaCmlxExcludes = [
             "mlx/mlx/backend/cpu/jit_compiler.cpp",
             "mlx/mlx/distributed/jaccl/no_jaccl.cpp",
 
+            // TEMPORARY: replaced by mlx-conditional/quantized_conditional.cpp
+            // (Mac Catalyst build fix) until the fix lands upstream
+            "mlx/mlx/backend/cpu/quantized.cpp",
+
             // opt-out of these backends (using metal)
             "mlx/mlx/backend/no_gpu",
             "mlx/mlx/backend/no_cpu",
@@ -256,6 +265,7 @@ let noCudaCmlxExcludes = [
         .define("_METAL_"),
         .define("SWIFTPM_BUNDLE", to: "\"mlx-swift_Cmlx\""),
         .define("METAL_PATH", to: "\"default.metallib\""),
+        releaseWithoutDebugChecks,
     ]
 
     let linkerSettings: [LinkerSetting] = [
@@ -339,8 +349,6 @@ let cmlx = Target.target(
         .headerSearchPath("mlx"),
         .headerSearchPath("mlx-c"),
         .headerSearchPath("mlx-generated/cuda"),
-        // Match mlx's CMake Release build, which compiles with -DNDEBUG.
-        .define("NDEBUG", .when(configuration: .release)),
     ],
     cxxSettings: cxxSettings + [
         .headerSearchPath("mlx"),
@@ -348,11 +356,6 @@ let cmlx = Target.target(
         .headerSearchPath("json/single_include/nlohmann"),
         .headerSearchPath("fmt/include"),
         .define("MLX_VERSION", to: "\"0.32.0\""),
-        // Without NDEBUG, release builds keep mlx's debug-only checks
-        // (Metal graph verification, allocation tracking, output checks)
-        // on every op. Every Cmlx source must see the same value:
-        // mlx/allocator.h changes the Allocator layout under NDEBUG.
-        .define("NDEBUG", .when(configuration: .release)),
         .disableWarning("shorten-64-to-32"),
     ],
     linkerSettings: linkerSettings,
