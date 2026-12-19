@@ -19,3 +19,7 @@ GCC_PREPROCESSOR_DEFINITIONS = $(CMLX_PREPROCESSOR_DEFINITIONS)
 // Leave out mlx's debug-only checks in release builds, as its CMake build does.
 GCC_PREPROCESSOR_DEFINITIONS[config=Release] = $(CMLX_PREPROCESSOR_DEFINITIONS) NDEBUG=1
 
+// Lower libc++ hardening in debug builds from `debug` to `fast`, as Package.swift does: the
+// `debug` mode checks the red-black tree invariant, in O(n), on every std::map and std::set
+// insert and erase, and mlx keeps its buffers in such containers.
+CLANG_CXX_STANDARD_LIBRARY_HARDENING[config=Debug] = fast

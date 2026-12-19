@@ -37,6 +37,22 @@ import PackageDescription
 /// Leaves out mlx's debug-only checks in release builds, as its CMake build does.
 let releaseWithoutDebugChecks: CXXSetting = .define("NDEBUG", .when(configuration: .release))
 
+/// Lowers the libc++ hardening of debug builds from `debug` to `fast`.
+///
+/// Swift Build compiles C++ at `-O0` with `_LIBCPP_HARDENING_MODE_DEBUG`, which checks
+/// the red-black tree invariant, in O(n), on every `std::map` and `std::set` insert
+/// and erase. mlx's buffer cache and its debug-only allocation tracking keep every
+/// buffer in such containers, so with a model loaded the check takes a large share of
+/// a debug build's CPU. `fast` keeps the bounds checks. The define comes after Swift
+/// Build's own on the command line, so it wins; clang's warning about the expected
+/// redefinition is turned off for debug builds only.
+let debugWithFastLibcxxHardening: [CXXSetting] = [
+    .define(
+        "_LIBCPP_HARDENING_MODE", to: "_LIBCPP_HARDENING_MODE_FAST",
+        .when(configuration: .debug)),
+    .disableWarning("macro-redefined", .when(configuration: .debug)),
+]
+
 /// Additional include roots for the CUDA build, colon-separated.
 ///
 /// The CMake build fetches cudnn-frontend and CUTLASS itself, but SwiftPM has no
@@ -255,18 +271,19 @@ let noCudaCmlxExcludes = [
             "mlx/mlx/backend/cpu/gemms/simd_bf16.cpp",
         ] + noCudaCmlxExcludes
 
-    let cxxSettings: [CXXSetting] = [
-        .headerSearchPath("metal-cpp"),
-        .headerSearchPath("mlx/mlx/distributed/jaccl/lib"),
+    let cxxSettings: [CXXSetting] =
+        [
+            .headerSearchPath("metal-cpp"),
+            .headerSearchPath("mlx/mlx/distributed/jaccl/lib"),
 
-        .define("MLX_USE_ACCELERATE"),
-        .define("MLX_USE_JACCL", .when(traits: ["JACCL"])),
-        .define("ACCELERATE_NEW_LAPACK"),
-        .define("_METAL_"),
-        .define("SWIFTPM_BUNDLE", to: "\"mlx-swift_Cmlx\""),
-        .define("METAL_PATH", to: "\"default.metallib\""),
-        releaseWithoutDebugChecks,
-    ]
+            .define("MLX_USE_ACCELERATE"),
+            .define("MLX_USE_JACCL", .when(traits: ["JACCL"])),
+            .define("ACCELERATE_NEW_LAPACK"),
+            .define("_METAL_"),
+            .define("SWIFTPM_BUNDLE", to: "\"mlx-swift_Cmlx\""),
+            .define("METAL_PATH", to: "\"default.metallib\""),
+            releaseWithoutDebugChecks,
+        ] + debugWithFastLibcxxHardening
 
     let linkerSettings: [LinkerSetting] = [
         .linkedFramework("Foundation"),
