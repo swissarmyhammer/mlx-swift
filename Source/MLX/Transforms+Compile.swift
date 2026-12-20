@@ -192,6 +192,21 @@ final class CompiledFunction: @unchecked (Sendable) {
         return try lock.withLock(body)
     }
 
+    /// The task-local default stream, as the constants of the compile cache key.
+    ///
+    /// The ops of a trace run on Swift's task-local ``Stream/defaultStream``
+    /// (``Device/withDefaultDevice(_:_:)-17vjl``,
+    /// ``Stream/withNewDefaultStream(device:_:)-5bwc3``), but the backend
+    /// matches a cached trace on the C++ default stream, which never sees it.
+    /// Without this key, a trace made under the CPU is replayed for later GPU
+    /// calls on that thread with the same input types (and the reverse).  The
+    /// backend compares the constants, so each default stream gets its own
+    /// trace.
+    private static var defaultStreamKey: [UInt64] {
+        let stream = Stream.defaultStream
+        return [UInt64(stream.device.deviceType.cDeviceType.rawValue), UInt64(stream.index)]
+    }
+
     /// - Precondition: `evalLock` is held by the caller, and ``lock`` is held
     ///   too unless this function has no observed state; see ``call(_:expected:)``,
     ///   which is the only caller.
@@ -278,8 +293,10 @@ final class CompiledFunction: @unchecked (Sendable) {
         //
         // evalLock is already held by call(_:expected:) and covers everything through
         // mlx_closure_apply below, which is where the trace runs.
+        let streamKey = Self.defaultStreamKey
         var compiled = mlx_closure_new()
-        let compileStatus = mlx_detail_compile(&compiled, innerClosure, id, shapeless, [], 0)
+        let compileStatus = mlx_detail_compile(
+            &compiled, innerClosure, id, shapeless, streamKey, streamKey.count)
         defer {
             mlx_closure_free(compiled)
         }
