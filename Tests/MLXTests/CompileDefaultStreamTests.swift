@@ -19,9 +19,6 @@ struct CompileDefaultStreamTests {
     /// differently in the CPU and the GPU sigmoid.
     private static let shape = [64, 64]
 
-    /// How long a worker thread may run before the test gives up on it.
-    private static let timeout: TimeInterval = 60
-
     /// `silu(g) * u`.  The float32 sigmoid of the CPU and the GPU differ in
     /// the last bits, so a CPU trace run for a GPU call shows in the result.
     @Sendable
@@ -39,33 +36,25 @@ struct CompileDefaultStreamTests {
     }
 
     /// Run `body` on a new `Thread`, whose backend compile cache starts
-    /// empty, and wait for its result.
-    ///
-    /// - Returns: the result, or `nil` if the thread did not finish within
-    ///   ``timeout``.
-    private static func onNewThread(_ body: @escaping @Sendable () -> [UInt32]) -> [UInt32]? {
-        final class Result: @unchecked Sendable {
-            var value: [UInt32]?
+    /// empty, and return its result.
+    private static func onNewThread(
+        _ body: @escaping @Sendable () -> [UInt32]
+    ) async -> [UInt32] {
+        await withCheckedContinuation { continuation in
+            let thread = Thread { continuation.resume(returning: body()) }
+            thread.start()
         }
-        let result = Result()
-        let done = DispatchSemaphore(value: 0)
-        Thread {
-            result.value = body()
-            done.signal()
-        }.start()
-        return done.wait(timeout: .now() + timeout) == .success ? result.value : nil
     }
 
-    @Test(arguments: [true, false])
-    func aTraceMadeOnTheCPUIsNotReplayedOnTheGPU(shapeless: Bool) throws {
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func aTraceMadeOnTheCPUIsNotReplayedOnTheGPU(shapeless: Bool) async {
         let compiled = compile(shapeless: shapeless, Self.siluProduct)
 
-        let gpu = try #require(Self.onNewThread { Self.bits(of: compiled) })
-        let gpuAfterCPU = try #require(
-            Self.onNewThread {
-                _ = Device.withDefaultDevice(.cpu) { Self.bits(of: compiled) }
-                return Self.bits(of: compiled)
-            })
+        let gpu = await Self.onNewThread { Self.bits(of: compiled) }
+        let gpuAfterCPU = await Self.onNewThread {
+            _ = Device.withDefaultDevice(.cpu) { Self.bits(of: compiled) }
+            return Self.bits(of: compiled)
+        }
 
         #expect(gpuAfterCPU == gpu)
     }
