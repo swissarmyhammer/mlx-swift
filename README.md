@@ -86,8 +86,11 @@ dependencies: [.product(name: "MLX", package: "mlx-swift"),
 ```
 
 > [!Note]
-> SwiftPM (command line) cannot build the Metal shaders so the ultimate build has to be done
-> via Xcode.
+> The default build system of SwiftPM and Xcode compile the Metal shaders themselves. The
+> native build system (`--build-system native`) does not compile Metal files, so the
+> `MetalShaders` build tool plugin compiles them into `default.metallib` then, with
+> `xcrun metal`. Xcode asks you to trust the plugin one time (or give
+> `-skipPackagePluginValidation` to `xcodebuild`); there it does nothing.
 
 ### xcodebuild
 

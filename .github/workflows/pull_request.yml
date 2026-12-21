@@ -129,7 +129,7 @@ jobs:
           xcodebuild -version
           swift --version
           rm -rf ~/Library/Developer/Xcode/DerivedData/*
-          xcodebuild build -scheme mlx-swift-Package -destination 'generic/platform=iOS' \
+          xcodebuild build -skipPackagePluginValidation -scheme mlx-swift-Package -destination 'generic/platform=iOS' \
             2>&1 | tee "$RUNNER_TEMP/build-logs/spm-ios.log"
 
       - name: Build SwiftPM (Xcode, macOS)
@@ -139,7 +139,7 @@ jobs:
           xcodebuild -version
           swift --version
           rm -rf ~/Library/Developer/Xcode/DerivedData/*
-          xcodebuild build-for-testing -scheme mlx-swift-Package -destination 'platform=macOS' \
+          xcodebuild build-for-testing -skipPackagePluginValidation -scheme mlx-swift-Package -destination 'platform=macOS' \
             2>&1 | tee "$RUNNER_TEMP/build-logs/spm-macos.log"
 
       - name: Run Tests SwiftPM (Xcode, macOS)

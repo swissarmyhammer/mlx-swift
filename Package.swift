@@ -34,6 +34,24 @@ import PackageDescription
     let cudaTargets: [Target] = []
 #endif
 
+#if os(Linux)
+    let metalShaderPlugins: [Target.PluginUsage] = []
+    let metalShaderTargets: [Target] = []
+#else
+    // The native build system of SwiftPM does not compile Metal files; this plugin
+    // compiles the kernels of Cmlx into default.metallib then, and does nothing when
+    // the build system compiles them (Swift Build, Xcode). See Plugins/MetalShaders.
+    let metalShaderPlugins: [Target.PluginUsage] = [
+        .plugin(name: "MetalShaders")
+    ]
+    let metalShaderTargets: [Target] = [
+        .plugin(
+            name: "MetalShaders",
+            capability: .buildTool()
+        )
+    ]
+#endif
+
 /// Leaves out mlx's debug-only checks in release builds, as its CMake build does.
 let releaseWithoutDebugChecks: CXXSetting = .define("NDEBUG", .when(configuration: .release))
 
@@ -376,7 +394,7 @@ let cmlx = Target.target(
         .disableWarning("shorten-64-to-32"),
     ],
     linkerSettings: linkerSettings,
-    plugins: cudaBuildPlugins,
+    plugins: cudaBuildPlugins + metalShaderPlugins,
 )
 
 let package = Package(
@@ -536,7 +554,7 @@ let package = Package(
                 .enableExperimentalFeature("StrictConcurrency")
             ]
         ),
-    ] + cudaTargets,
+    ] + cudaTargets + metalShaderTargets,
     cxxLanguageStandard: .gnucxx20
 )
 
