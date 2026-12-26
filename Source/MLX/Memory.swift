@@ -171,7 +171,8 @@ public enum Memory {
     /// Get the actively used memory in bytes.
     ///
     /// Note, this will not always match memory use reported by the system because
-    /// it does not include cached memory buffers.
+    /// it does not include cached memory buffers, nor memory that the caller owns, which
+    /// ``MLXArray/init(rawPointer:_:dtype:finalizer:)`` wraps without a copy, such as a mapped file.
     public static var activeMemory: Int {
         var result: size_t = 0
         mlx_get_active_memory(&result)
