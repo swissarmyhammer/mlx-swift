@@ -269,10 +269,14 @@ let noCudaCmlxExcludes = [
 
     let platformExcludes: [String] =
         [
-            // selected conditionally by mlx-conditional -- these are #included by
-            // the wrappers there so they must not also be built directly
+            // these start a C++ compiler at run time, which an app in the App
+            // Sandbox may not do -- mlx-conditional/compiled_conditional.cpp
+            // builds no_cpu/compiled.cpp in their place
             "mlx/mlx/backend/cpu/compiled.cpp",
             "mlx/mlx/backend/cpu/jit_compiler.cpp",
+
+            // selected conditionally by mlx-conditional -- this is #included by
+            // the wrapper there so it must not also be built directly
             "mlx/mlx/distributed/jaccl/no_jaccl.cpp",
 
             // TEMPORARY: replaced by mlx-conditional/quantized_conditional.cpp
@@ -342,7 +346,7 @@ let cmlx = Target.target(
         "fmt/src/os.cc",
         "fmt/src/fmt.cc",
 
-        // these are selected conditionally
+        // built through mlx-conditional on Apple's platforms, not used on Linux
         "mlx/mlx/backend/no_cpu/compiled.cpp",
 
         // mlx files that are not part of the build
