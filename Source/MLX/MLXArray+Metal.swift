@@ -14,14 +14,15 @@ extension MLXArray {
     /// the array will not be mutated (e.g. using indexing or other means) it is possible to pass `noCopy: true`
     /// to reference the backing bytes.
     ///
-    /// Returns `nil` if the array has no elements (Metal cannot create a zero-length buffer).
+    /// Returns `nil` if the array has no elements (Metal cannot create a zero-length buffer), or if
+    /// its evaluation failed and an error handler took the error.
     ///
     /// ### See Also
     /// - <doc:conversion>
     /// - ``asArray(_:)``
     /// - ``asData(access:)``
     public func asMTLBuffer(device: some MTLDevice, noCopy: Bool = false) -> (any MTLBuffer)? {
-        self.eval()
+        guard evaluatesToData() else { return nil }
 
         // an empty array has no backing pointer and Metal cannot make a
         // zero-length buffer

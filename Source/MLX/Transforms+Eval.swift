@@ -202,6 +202,28 @@ func isEvaluated(_ array: MLXArray) -> Bool {
     return available
 }
 
+extension MLXArray {
+
+    /// Evaluates the array, and tells whether its data is computed.
+    ///
+    /// The data is missing after an error that a handler took (see ``withErrorHandler(_:_:)-(_,()->R)``).
+    /// A read must not go on then: the data pointer is null, and `mlx_array_item` would evaluate the
+    /// graph again without ``evalLock``.
+    func evaluatesToData() -> Bool {
+        eval()
+        return isEvaluated(self)
+    }
+}
+
+/// The value of `T` whose bytes are zero: what a read of an array gives when its evaluation failed.
+func zeroValue<T: HasDType>(_: T.Type) -> T {
+    withUnsafeTemporaryAllocation(of: T.self, capacity: 1) { value in
+        let bytes = UnsafeMutableRawBufferPointer(value)
+        bytes.initializeMemory(as: UInt8.self, repeating: 0)
+        return bytes.load(as: T.self)
+    }
+}
+
 /// Evaluate `array` and return a ``MaterializedArray`` snapshot of its contents.
 ///
 /// The returned array is fully evaluated, immutable, and `Sendable`, so it can

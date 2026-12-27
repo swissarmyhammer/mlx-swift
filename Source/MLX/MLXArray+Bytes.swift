@@ -126,6 +126,8 @@ extension MLXArray {
     /// Note: because the number of dimensions is dynamic, this cannot produce a multi-dimensional
     /// array.
     ///
+    /// Each element is zero when the evaluation failed and an error handler took the error.
+    ///
     /// ### See Also
     /// - <doc:conversion>
     /// - ``asData(access:)``
@@ -136,7 +138,7 @@ extension MLXArray {
             return self.asType(type).asArray(type)
         }
 
-        self.eval()
+        guard evaluatesToData() else { return [T](repeating: zeroValue(type), count: self.size) }
 
         return [T](unsafeUninitializedCapacity: self.size) { destination, initializedCount in
             let source = UnsafeRawBufferPointer(
@@ -214,12 +216,19 @@ extension MLXArray {
     /// By default it will use ``AccessMethod/copy`` and will return a copy of the data in
     /// contiguous memory.
     ///
+    /// Each byte is zero when the evaluation failed and an error handler took the error.
+    ///
     /// ### See Also
     /// - <doc:conversion>
     /// - ``asArray(_:)``
     /// - ``asMTLBuffer(device:noCopy:)``
     public func asData(access: AccessMethod = .copy) -> MLXArrayData {
-        self.eval()
+        guard evaluatesToData() else {
+            return MLXArrayData(
+                data: Data(count: self.nbytes),
+                shape: self.shape, strides: contiguousStrides(shape: self.shape),
+                dType: self.dtype)
+        }
 
         switch access {
         case .copy:
@@ -281,8 +290,6 @@ extension MLXArray {
     /// - ``asMTLBuffer(device:noCopy:)``
     @available(*, deprecated, message: "use asData(acccess: .copy)")
     public func asData(noCopy: Bool = false, disambiguate: Bool = false) -> Data {
-        self.eval()
-
         return asData(access: noCopy ? .noCopyIfContiguous : .copy)
             .data
     }

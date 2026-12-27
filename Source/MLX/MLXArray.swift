@@ -385,9 +385,11 @@ public class MLXArray: ExpressibleByArrayLiteral {
     /// // 4.5
     /// let value = array[1].item(Float.self)
     /// ```
+    ///
+    /// The value is zero when the evaluation failed and an error handler took the error.
     final public func item<T: HasDType>(_ type: T.Type) -> T {
         precondition(self.size == 1)
-        eval()
+        guard evaluatesToData() else { return zeroValue(type) }
 
         // special cases for reading integers and floats from (roughly)
         // same typed arrays -- this avoids doing a conversion which
