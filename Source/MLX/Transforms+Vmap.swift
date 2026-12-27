@@ -48,7 +48,7 @@ private func vmapInternal(
         }
 
         var result = mlx_vector_array_new()
-        _ = inAxes32.withUnsafeBufferPointer { inAxesBuf in
+        let status = inAxes32.withUnsafeBufferPointer { inAxesBuf in
             outAxes32.withUnsafeBufferPointer { outAxesBuf in
                 mlx_detail_vmap_replace(
                     &result,
@@ -64,6 +64,7 @@ private func vmapInternal(
         }
 
         defer { mlx_vector_array_free(result) }
+        guard status == 0 else { return box.value(arrays).map { _ in .mlxNone } }
         return mlx_vector_array_values(result)
     }
 }

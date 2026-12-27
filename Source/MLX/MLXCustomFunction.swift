@@ -122,9 +122,9 @@ final class _CustomFunctionState: @unchecked Sendable {
             var outVec = mlx_vector_array_new()
             defer { mlx_vector_array_free(outVec) }
 
-            let status = mlx_closure_apply(&outVec, combined, inVec)
-            precondition(status == 0, "mlx_closure_apply failed (\(status))")
-
+            guard mlx_closure_apply(&outVec, combined, inVec) == 0 else {
+                return forwardFn(inputs).map { _ in .mlxNone }
+            }
             return mlx_vector_array_values(outVec)
         }
     }

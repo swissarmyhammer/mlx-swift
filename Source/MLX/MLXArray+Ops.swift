@@ -2741,7 +2741,7 @@ extension MLXArray {
         var vec = mlx_vector_array_new()
         mlx_split(&vec, ctx, parts.int32, axis.int32, stream.ctx)
         defer { mlx_vector_array_free(vec) }
-        return mlx_vector_array_values(vec)
+        return mlx_vector_array_values(vec, count: parts)
     }
 
     /// Split an array into 2 pieces along an axis and returns a tuple -- convenient for destructuring.
@@ -2790,7 +2790,7 @@ extension MLXArray {
         var vec = mlx_vector_array_new()
         mlx_split_sections(&vec, ctx, indices.asInt32, indices.count, axis.int32, stream.ctx)
         defer { mlx_vector_array_free(vec) }
-        return mlx_vector_array_values(vec)
+        return mlx_vector_array_values(vec, count: indices.count + 1)
     }
 
     /// Element-wise square root

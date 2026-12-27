@@ -47,7 +47,7 @@ final class CompiledFunction: @unchecked (Sendable) {
 
     /// guards the observed state (``inputs`` / ``outputs``) -- see #226
     ///
-    /// This is always acquired *inside* `evalLock`; see ``call(_:expected:)`` for the
+    /// This is always acquired *inside* `evalLock`; see ``call(_:)`` for the
     /// ordering rule.  It is recursive because a compiled function's body can
     /// legitimately re-enter that same compiled function on the same thread
     /// while it is being traced (a nested call with tracer inputs bypasses the
@@ -157,14 +157,11 @@ final class CompiledFunction: @unchecked (Sendable) {
     /// -- so this only moves the acquisition earlier by the state gathering and
     /// closure creation at the top of ``innerCall(_:)``.
     ///
-    /// - Parameters:
-    ///   - arguments: arguments to the compiled function
-    ///   - expected: minimum number of results.  If an MLX error fires inside a
-    ///     `withError` scope the error is stored in the ErrorBox and the results
-    ///     are padded with `mlxNone` so callers can index them without crashing
-    ///     and `withError` can throw.
-    func call(_ arguments: [MLXArray], expected: Int) -> [MLXArray] {
-        var results = withEvalLock {
+    /// - Parameter arguments: arguments to the compiled function
+    /// - Returns: the results of the function. After an MLX error inside a `withError` scope each
+    ///   is `mlxNone`, so callers can index them and `withError` can throw.
+    func call(_ arguments: [MLXArray]) -> [MLXArray] {
+        withEvalLock {
             // Stateless functions need only evalLock for cache bookkeeping.
             if inputs.isEmpty && outputs.isEmpty {
                 return innerCall(arguments)
@@ -173,13 +170,11 @@ final class CompiledFunction: @unchecked (Sendable) {
                 innerCall(arguments)
             }
         }
-        while results.count < expected { results.append(.mlxNone) }
-        return results
     }
 
     /// Acquire ``lock``, checking the ordering invariant first.
     ///
-    /// The check is where the invariant actually lives, not in ``call(_:expected:)``: a
+    /// The check is where the invariant actually lives, not in ``call(_:)``: a
     /// change that moved the per-instance lock back outside `evalLock` -- the
     /// shape that produced the deadlock -- trips this on the first compiled
     /// call, deterministically and without needing to lose a race.
@@ -208,7 +203,7 @@ final class CompiledFunction: @unchecked (Sendable) {
     }
 
     /// - Precondition: `evalLock` is held by the caller, and ``lock`` is held
-    ///   too unless this function has no observed state; see ``call(_:expected:)``,
+    ///   too unless this function has no observed state; see ``call(_:)``,
     ///   which is the only caller.
     func innerCall(_ arguments: [MLXArray]) -> [MLXArray] {
         let cache = ThreadCompilationCache.current
@@ -291,7 +286,7 @@ final class CompiledFunction: @unchecked (Sendable) {
         // note: this will use the cached compile (via the id)
         // but will be able to re-evaluate with fresh state if needed
         //
-        // evalLock is already held by call(_:expected:) and covers everything through
+        // evalLock is already held by call(_:) and covers everything through
         // mlx_closure_apply below, which is where the trace runs.
         let streamKey = Self.defaultStreamKey
         var compiled = mlx_closure_new()
@@ -301,15 +296,20 @@ final class CompiledFunction: @unchecked (Sendable) {
             mlx_closure_free(compiled)
         }
 
-        // mlx_error was already dispatched on failure:
-        //   • outside withError — fatalError was called; we won't reach here
-        //   • inside withError  — error is stored in the ErrorBox; return [] so
-        //                         withError can throw instead of crashing downstream
-        guard compileStatus == 0 else {
-            return []
+        let innerInputs = arguments + stateInputs
+
+        // What the caller gets after mlx_error was dispatched inside withError (outside of it
+        // fatalError was called). Only a run of the function tells how many results it has.
+        func failedResults() -> [MLXArray] {
+            let results = inner(tracers: innerInputs.map { $0.copyContext() })
+            let stateCount = outputs.flatMap { $0.innerState() }.filter { !$0.isSealed }.count
+            return results.dropLast(stateCount).map { _ in .mlxNone }
         }
 
-        let innerInputs = arguments + stateInputs
+        guard compileStatus == 0 else {
+            return failedResults()
+        }
+
         let innerInputsVector = new_mlx_vector_array(innerInputs)
         defer { mlx_vector_array_free(innerInputsVector) }
 
@@ -320,7 +320,7 @@ final class CompiledFunction: @unchecked (Sendable) {
         defer { mlx_vector_array_free(resultVector) }
 
         guard applyStatus == 0 else {
-            return []
+            return failedResults()
         }
 
         let resultsPlusStateOutput = mlx_vector_array_values(resultVector)
@@ -330,9 +330,8 @@ final class CompiledFunction: @unchecked (Sendable) {
 
         // a short result means something went wrong -- don't push result
         // arrays into the state (and avoid a negative prefix below).
-        // call(_:expected:) pads the results.
         guard resultsPlusStateOutput.count >= stateOutput.count else {
-            return []
+            return failedResults()
         }
 
         for (s, newValues) in zip(stateOutput, resultsPlusStateOutput.suffix(stateOutput.count)) {
@@ -371,7 +370,7 @@ public func compile(
     let compileState = CompiledFunction(inputs: inputs, outputs: outputs, shapeless: shapeless, f)
 
     return { arrays in
-        compileState.call(arrays, expected: 0)
+        compileState.call(arrays)
     }
 }
 
@@ -396,7 +395,7 @@ public func compile(
     let compileState = CompiledFunction(shapeless: shapeless, f)
 
     return { arrays in
-        compileState.call(arrays, expected: 0)
+        compileState.call(arrays)
     }
 }
 
@@ -415,7 +414,7 @@ public func compile(
     }
 
     return { a in
-        compileState.call([a], expected: 1)[0]
+        compileState.call([a])[0]
     }
 }
 
@@ -434,7 +433,7 @@ public func compile(
     }
 
     return { a in
-        compileState.call([a], expected: 1)[0]
+        compileState.call([a])[0]
     }
 }
 
@@ -455,7 +454,7 @@ public func compile(
     }
 
     return { a, b in
-        compileState.call([a, b], expected: 1)[0]
+        compileState.call([a, b])[0]
     }
 }
 
@@ -476,7 +475,7 @@ public func compile(
     }
 
     return { a, b in
-        compileState.call([a, b], expected: 1)[0]
+        compileState.call([a, b])[0]
     }
 }
 
@@ -497,7 +496,7 @@ public func compile(
     }
 
     return { a, b, c in
-        compileState.call([a, b, c], expected: 1)[0]
+        compileState.call([a, b, c])[0]
     }
 }
 
@@ -518,7 +517,7 @@ public func compile(
     }
 
     return { a, b, c in
-        compileState.call([a, b, c], expected: 1)[0]
+        compileState.call([a, b, c])[0]
     }
 }
 

@@ -134,7 +134,7 @@ extension MLXArray {
     /// - ``asData(noCopy:disambiguate:)``
     /// - ``asMTLBuffer(device:noCopy:)``
     public func asArray<T: HasDType>(_ type: T.Type) -> [T] {
-        if type.dtype != self.dtype {
+        if type.dtype != self.dtype, hasContents {
             return self.asType(type).asArray(type)
         }
 

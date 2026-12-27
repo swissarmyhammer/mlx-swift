@@ -14,7 +14,7 @@ func broadcast(arrays: some Collection<MLXArray>, stream: StreamOrDevice = .defa
     mlx_broadcast_arrays(&result, vector_array, stream.ctx)
     defer { mlx_vector_array_free(result) }
 
-    return mlx_vector_array_values(result)
+    return mlx_vector_array_values(result, count: arrays.count)
 }
 
 /// Element-wise addition.
@@ -1083,13 +1083,13 @@ public func depends(input: MLXArray, dependencies: [MLXArray]) -> MLXArray {
 public func depends(inputs: [MLXArray], dependencies: [MLXArray]) -> [MLXArray] {
     var result = mlx_vector_array_new()
     defer { mlx_vector_array_free(result) }
-    let inputs = new_mlx_vector_array(inputs)
-    defer { mlx_vector_array_free(inputs) }
+    let inputsVector = new_mlx_vector_array(inputs)
+    defer { mlx_vector_array_free(inputsVector) }
     let dependencies = new_mlx_vector_array(dependencies)
     defer { mlx_vector_array_free(dependencies) }
-    mlx_depends(&result, inputs, dependencies)
+    mlx_depends(&result, inputsVector, dependencies)
 
-    return mlx_vector_array_values(result)
+    return mlx_vector_array_values(result, count: inputs.count)
 }
 
 /// Quantization modes for weight compression in neural networks.
@@ -2046,7 +2046,7 @@ public func meshGrid(
     mlx_meshgrid(&vec, mlxArrays, sparse, indexing.rawValue.cString(using: .utf8), stream.ctx)
     defer { mlx_vector_array_free(vec) }
 
-    return mlx_vector_array_values(vec)
+    return mlx_vector_array_values(vec, count: arrays.count)
 }
 
 /// Transpose the last two dimensions of the array.
@@ -3018,7 +3018,7 @@ public func unstacked(
     var result = mlx_vector_array_new()
     defer { mlx_vector_array_free(result) }
     mlx_unstack_axis(&result, array.ctx, axis.int32, stream.ctx)
-    return mlx_vector_array_values(result)
+    return mlx_vector_array_values(result, count: array.dim(axis))
 }
 
 /// Returns the sorted unique elements of the flattened array.

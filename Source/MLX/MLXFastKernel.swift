@@ -136,7 +136,8 @@ extension DType: KernelTemplateArg {}
                 mlx_fast_metal_kernel_config_set_thread_group(
                     config, threadGroup.0.int32, threadGroup.1.int32, threadGroup.2.int32)
 
-                for (shape, dtype) in zip(outputShapes, outputDTypes) {
+                let outputs = Array(zip(outputShapes, outputDTypes))
+                for (shape, dtype) in outputs {
                     mlx_fast_metal_kernel_config_add_output_arg(
                         config, shape.map { Int32($0) }, shape.count, dtype.cmlxDtype)
                 }
@@ -154,7 +155,7 @@ extension DType: KernelTemplateArg {}
                 mlx_fast_metal_kernel_apply(&result, kernel, inputs, config, stream.ctx)
                 defer { mlx_vector_array_free(result) }
 
-                return mlx_vector_array_values(result)
+                return mlx_vector_array_values(result, count: outputs.count)
             }
         }
 

@@ -93,8 +93,28 @@ public class MLXArray: ExpressibleByArrayLiteral {
         mlx_array_free(ctx)
     }
 
+    /// The axes that an array with no contents states: the result of an operation that failed, after
+    /// an error handler took the error. Swift code uses the shape before it gets to the check for
+    /// the error, so there are enough axes for any index, each of length 1, by which code can divide
+    /// and below which it can count. The type is float32, and a read gives zero.
+    private nonisolated(unsafe) static let axesOfNoContents: UnsafeBufferPointer<Int32> = {
+        let axes = UnsafeMutableBufferPointer<Int32>.allocate(capacity: 8)
+        axes.initialize(repeating: 1)
+        return UnsafeBufferPointer(axes)
+    }()
+
+    /// Whether the array has contents; see ``axesOfNoContents``.
+    final var hasContents: Bool { ctx.ctx != nil }
+
+    /// The length of each axis. The memory is that of the array.
+    private var axes: UnsafeBufferPointer<Int32> {
+        hasContents
+            ? UnsafeBufferPointer(start: mlx_array_shape(ctx), count: mlx_array_ndim(ctx))
+            : Self.axesOfNoContents
+    }
+
     /// Number of bytes per element
-    final public var itemSize: Int { mlx_array_itemsize(ctx) }
+    final public var itemSize: Int { hasContents ? mlx_array_itemsize(ctx) : dtype.size }
 
     /// Total number of elements in the array
     ///
@@ -103,7 +123,7 @@ public class MLXArray: ExpressibleByArrayLiteral {
     /// print(array.size)
     /// // 12
     /// ```
-    final public var size: Int { mlx_array_size(ctx) }
+    final public var size: Int { hasContents ? mlx_array_size(ctx) : 1 }
 
     /// Number of elements in the 0th dimension.
     ///
@@ -122,7 +142,7 @@ public class MLXArray: ExpressibleByArrayLiteral {
     final public var count: Int { dim(0) }
 
     /// Number of bytes in the array.
-    final public var nbytes: Int { mlx_array_nbytes(ctx) }
+    final public var nbytes: Int { hasContents ? mlx_array_nbytes(ctx) : itemSize }
 
     /// Number of dimensions in the array.
     ///
@@ -131,7 +151,7 @@ public class MLXArray: ExpressibleByArrayLiteral {
     /// print(array.ndim)
     /// // 2
     /// ```
-    final public var ndim: Int { mlx_array_ndim(ctx) }
+    final public var ndim: Int { hasContents ? mlx_array_ndim(ctx) : axes.count }
 
     /// Data type of the elements in the array.
     ///
@@ -140,7 +160,7 @@ public class MLXArray: ExpressibleByArrayLiteral {
     /// print(array.dtype)
     /// // .int64 (aka Int.dtype)
     /// ```
-    final public var dtype: DType { DType(mlx_array_dtype(ctx)) }
+    final public var dtype: DType { hasContents ? DType(mlx_array_dtype(ctx)) : .float32 }
 
     /// Dimensions of the array.
     ///
@@ -150,10 +170,7 @@ public class MLXArray: ExpressibleByArrayLiteral {
     /// // [3, 4]
     /// ```
     final public var shape: [Int] {
-        let ndim = mlx_array_ndim(ctx)
-        guard ndim > 0 else { return [] }
-        let cShape = mlx_array_shape(ctx)!
-        return (0 ..< ndim).map { Int(cShape[$0]) }
+        axes.map { Int($0) }
     }
 
     /// Dimensions of the 2d array as a tuple.
@@ -162,10 +179,9 @@ public class MLXArray: ExpressibleByArrayLiteral {
     /// let (w, h) = array.shape2
     /// ```
     final public var shape2: (Int, Int) {
-        let ndim = mlx_array_ndim(ctx)
-        precondition(ndim == 2)
-        let cShape = mlx_array_shape(ctx)!
-        return (Int(cShape[0]), Int(cShape[1]))
+        let axes = self.axes
+        precondition(axes.count == 2 || !hasContents)
+        return (Int(axes[0]), Int(axes[1]))
     }
 
     /// Dimensions of the 3d array as a tuple.
@@ -174,10 +190,9 @@ public class MLXArray: ExpressibleByArrayLiteral {
     /// let (w, h, c) = array.shape3
     /// ```
     final public var shape3: (Int, Int, Int) {
-        let ndim = mlx_array_ndim(ctx)
-        precondition(ndim == 3)
-        let cShape = mlx_array_shape(ctx)!
-        return (Int(cShape[0]), Int(cShape[1]), Int(cShape[2]))
+        let axes = self.axes
+        precondition(axes.count == 3 || !hasContents)
+        return (Int(axes[0]), Int(axes[1]), Int(axes[2]))
     }
 
     /// Dimensions of the 4d array as a tuple.
@@ -186,27 +201,22 @@ public class MLXArray: ExpressibleByArrayLiteral {
     /// let (b, w, h, c) = array.shape4
     /// ```
     final public var shape4: (Int, Int, Int, Int) {
-        let ndim = mlx_array_ndim(ctx)
-        precondition(ndim == 4)
-        let cShape = mlx_array_shape(ctx)!
-        return (Int(cShape[0]), Int(cShape[1]), Int(cShape[2]), Int(cShape[3]))
+        let axes = self.axes
+        precondition(axes.count == 4 || !hasContents)
+        return (Int(axes[0]), Int(axes[1]), Int(axes[2]), Int(axes[3]))
     }
 
     /// Strides of the array.  Note: do not use this as it changes
     /// before and after evaluation.  See also ``asData(access:)``
     /// and ``MLXArray/MLXArrayData/strides``.
     @available(*, deprecated, message: "Do not use -- see asData(access:)")
-    public var strides: [Int] {
-        let ndim = mlx_array_ndim(ctx)
-        guard ndim > 0 else { return [] }
-        let strides = mlx_array_strides(ctx)!
-        return (0 ..< ndim).map { Int(strides[$0]) }
-    }
+    public var strides: [Int] { internalStrides }
 
     /// Strides of the array backing.
     ///
     /// Note: this is only stable once the array is evaluated.
     final var internalStrides: [Int] {
+        guard hasContents else { return shape }
         let ndim = mlx_array_ndim(ctx)
         guard ndim > 0 else { return [] }
         let strides = mlx_array_strides(ctx)!
@@ -526,7 +536,7 @@ public class MLXArray: ExpressibleByArrayLiteral {
     /// // 4
     /// ```
     final public func dim(_ dim: Int) -> Int {
-        Int(mlx_array_dim(ctx, MLX.resolve(axis: dim, ndim: mlx_array_ndim(ctx)).int32))
+        Int(self.dim(dim.int32))
     }
 
     /// Read a dimension of the array.
@@ -541,7 +551,8 @@ public class MLXArray: ExpressibleByArrayLiteral {
     /// // 4
     /// ```
     final func dim(_ dim: Int32) -> Int32 {
-        mlx_array_dim(ctx, MLX.resolve(axis: Int(dim), ndim: mlx_array_ndim(ctx)).int32)
+        guard hasContents else { return 1 }
+        return mlx_array_dim(ctx, MLX.resolve(axis: Int(dim), ndim: mlx_array_ndim(ctx)).int32)
     }
 
     /// Create a new `MLXArray` with the contents converted to the given ``DType``.
@@ -715,6 +726,7 @@ extension MLXArray: Updatable, Evaluatable {
 
 extension MLXArray: CustomStringConvertible {
     public var description: String {
+        guard hasContents else { return "array(failed operation)" }
         var s = mlx_string_new()
         defer { mlx_string_free(s) }
         _ = withEvalLock {

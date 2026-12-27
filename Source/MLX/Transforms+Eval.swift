@@ -210,6 +210,7 @@ extension MLXArray {
     /// A read must not go on then: the data pointer is null, and `mlx_array_item` would evaluate the
     /// graph again without ``evalLock``.
     func evaluatesToData() -> Bool {
+        guard hasContents else { return false }
         eval()
         return isEvaluated(self)
     }

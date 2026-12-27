@@ -1655,7 +1655,7 @@ public func split(_ array: MLXArray, parts: Int, axis: Int = 0, stream: StreamOr
     var vec = mlx_vector_array_new()
     mlx_split(&vec, array.ctx, parts.int32, axis.int32, stream.ctx)
     defer { mlx_vector_array_free(vec) }
-    return mlx_vector_array_values(vec)
+    return mlx_vector_array_values(vec, count: parts)
 }
 
 /// Split an array into 2 equal size pieces along a given axis.
@@ -1707,7 +1707,7 @@ public func split(
     var vec = mlx_vector_array_new()
     mlx_split_sections(&vec, array.ctx, indices.asInt32, indices.count, axis.int32, stream.ctx)
     defer { mlx_vector_array_free(vec) }
-    return mlx_vector_array_values(vec)
+    return mlx_vector_array_values(vec, count: indices.count + 1)
 }
 
 /// Element-wise square root
