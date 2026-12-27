@@ -226,6 +226,10 @@ public enum GPU {
         public let maxBufferSize: Int
         public let maxRecommendedWorkingSetSize: UInt64
         public let memorySize: Int
+
+        /// The most Metal buffers MLX holds at one time, those of its buffer cache included. An
+        /// allocation past it fails, however much memory is free. Zero without a GPU.
+        public let maxBufferCount: Int
     }
 
     /// Returns Metal's recommended working set size in bytes as an `Int`.
@@ -275,11 +279,24 @@ public enum GPU {
             return DeviceInfo(
                 architecture: architecture, maxBufferSize: device.maxBufferLength,
                 maxRecommendedWorkingSetSize: device.recommendedMaxWorkingSetSize,
-                memorySize: memSize)
+                memorySize: memSize, maxBufferCount: maxBufferCount())
         } else {
             return DeviceInfo(
                 architecture: "Unknown", maxBufferSize: 0, maxRecommendedWorkingSetSize: 0,
-                memorySize: memSize)
+                memorySize: memSize, maxBufferCount: 0)
         }
     }()
+
+    /// The limit the allocator of MLX goes by.
+    private static func maxBufferCount() -> Int {
+        var info = mlx_device_info_new()
+        defer { mlx_device_info_free(info) }
+        // The device owns its context, thus it must outlive the call.
+        let gotInfo = withExtendedLifetime(Device.gpu) { mlx_device_info_get(&info, $0.ctx) == 0 }
+        var count = 0
+        guard gotInfo, mlx_device_info_get_size(&count, info, "resource_limit") == 0 else {
+            return 0
+        }
+        return count
+    }
 }

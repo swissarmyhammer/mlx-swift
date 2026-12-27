@@ -93,4 +93,21 @@ struct ErrorTests {
         }
     }
 
+    @Test(arguments: [
+        ("[metal::malloc] Resource limit (499000) exceeded. at array.cpp:12", true),
+        ("[malloc] Unable to allocate 4096 bytes. at array.cpp:12", true),
+        (
+            "[METAL] Command buffer execution failed: Insufficient Memory "
+                + "(00000008:kIOGPUCommandBufferCallbackErrorOutOfMemory).", true
+        ),
+        (
+            "[metal::malloc] Attempting to allocate 8 bytes which is greater than the maximum "
+                + "allowed buffer size of 4 bytes.", false
+        ),
+        ("[broadcast_shapes] Shapes (2,5) and (3,5) cannot be broadcast.", false),
+    ])
+    func outOfMemory(message: String, isOutOfMemory: Bool) {
+        #expect(MLXError.caught(message).isOutOfMemory == isOutOfMemory)
+    }
+
 }

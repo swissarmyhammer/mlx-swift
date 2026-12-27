@@ -224,6 +224,22 @@ public enum MLXError: LocalizedError, Sendable, Equatable {
         case .caught(let message): "MLX Error: \(message)"
         }
     }
+
+    /// Whether the GPU had no memory or no more buffers for the operation. The same operation can
+    /// succeed once the process released some arrays.
+    ///
+    /// An array larger than the largest buffer of the device is another error: no release helps it.
+    public var isOutOfMemory: Bool {
+        switch self {
+        case .caught(let message): Self.outOfMemoryMessages.contains(where: message.contains)
+        }
+    }
+
+    /// The buffer count at its limit, no memory for a buffer, and no memory for a command buffer.
+    private static let outOfMemoryMessages = [
+        "[metal::malloc] Resource limit", "[malloc] Unable to allocate",
+        "kIOGPUCommandBufferCallbackErrorOutOfMemory",
+    ]
 }
 
 /// Boxed error type usable with ``withError(_:)-2wfiu``.

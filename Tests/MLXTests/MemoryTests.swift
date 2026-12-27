@@ -36,6 +36,8 @@ struct MemoryTests {
         #expect(info.architecture != "Unknown")
         #expect(info.maxBufferSize > 0)
         #expect(info.maxRecommendedWorkingSetSize > 0)
+        // The limit is that of the system, which does not depend on this process.
+        #expect(info.maxBufferCount > 100_000)
 
         let again = GPU.deviceInfo()
         #expect(again.architecture == info.architecture)
