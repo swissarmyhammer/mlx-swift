@@ -49,6 +49,8 @@ class MLX_API CommandEncoder {
   void set_buffer(const MTL::Buffer* buf, int idx, int64_t offset = 0);
   void set_input_array(const array& a, int idx, int64_t offset = 0);
   void set_output_array(array& a, int idx, int64_t offset = 0);
+  // For an output that the kernel changes with atomic operations.
+  void set_atomic_output_array(array& a, int idx, int64_t offset = 0);
   void register_output_array(const array& a);
 
   void add_temporary(array arr);
@@ -99,19 +101,23 @@ class MLX_API CommandEncoder {
   void end_encoding(bool wait_in_flight = false);
   void wait_event(Event event, uint64_t value);
   void signal_event(Event event, uint64_t value);
+  // Make the results of atomic operations visible outside the GPU. They stay in
+  // its cache, where coherent(system) does not reach them. A shared event does.
+  void flush_atomic_writes();
   bool needs_commit() const;
   void commit(std::function<void()> completion = nullptr);
 
   // The last fence this stream updates, and the value it writes there. Null
-  // once nothing uses the fence any more.
+  // once nothing uses the fence any more. A spin wait starts after the encoder
+  // of this update, the current one.
   void set_last_fence_update(
       const std::shared_ptr<void>& fence,
       uint32_t value) {
-    last_fence_update_ = {fence, value};
+    last_fence_update_ = {fence, value, fence_};
   }
   std::pair<std::shared_ptr<void>, uint32_t> last_fence_update() const {
-    auto fence = last_fence_update_.first.lock();
-    return {fence, fence ? last_fence_update_.second : 0};
+    auto fence = last_fence_update_.fence.lock();
+    return {fence, fence ? last_fence_update_.value : 0};
   }
 
   void synchronize();
@@ -147,7 +153,17 @@ class MLX_API CommandEncoder {
   std::vector<Event> wait_events_;
   std::vector<std::tuple<Event, uint64_t>> signal_events_;
 
-  std::pair<std::weak_ptr<void>, uint32_t> last_fence_update_{};
+  struct FenceUpdate {
+    std::weak_ptr<void> fence;
+    uint32_t value{0};
+    NS::SharedPtr<MTL::Fence> encoder_fence;
+  };
+  FenceUpdate last_fence_update_;
+
+  // See flush_atomic_writes().
+  bool has_atomic_writes_{false};
+  NS::SharedPtr<MTL::SharedEvent> flush_event_;
+  uint64_t flush_count_{0};
 
   // Error from previous commited command buffer.
   Error error_;
