@@ -52,18 +52,29 @@ import PackageDescription
     ]
 #endif
 
-/// Leaves out mlx's debug-only checks in release builds, as its CMake build does.
-let releaseWithoutDebugChecks: CXXSetting = .define("NDEBUG", .when(configuration: .release))
+/// Leaves out mlx's debug-only checks, in debug builds of an app too.
+///
+/// One of them, `CommandEncoder::verify_graph`, looks after each operation at all the
+/// memory that the command buffer has registered so far, so its cost grows with the
+/// square of the operations. With it, a debug build of an app generates text several
+/// times slower. mlx's own debug build and tests keep the checks.
+let withoutDebugChecks: CXXSetting = .define("NDEBUG")
+
+/// Optimises mlx's C++ code in debug builds too, so an app that Xcode builds for
+/// debugging generates text at close to the speed of a release build.
+///
+/// SwiftPM has no safe setting for this. It accepts an unsafe flag from a dependency
+/// taken by branch or revision, and refuses it from one taken by version.
+let optimizedInDebug: CXXSetting = .unsafeFlags(["-O3"], .when(configuration: .debug))
 
 /// Lowers the libc++ hardening of debug builds from `debug` to `fast`.
 ///
 /// Swift Build compiles C++ at `-O0` with `_LIBCPP_HARDENING_MODE_DEBUG`, which checks
 /// the red-black tree invariant, in O(n), on every `std::map` and `std::set` insert
-/// and erase. mlx's buffer cache and its debug-only allocation tracking keep every
-/// buffer in such containers, so with a model loaded the check takes a large share of
-/// a debug build's CPU. `fast` keeps the bounds checks. The define comes after Swift
-/// Build's own on the command line, so it wins; clang's warning about the expected
-/// redefinition is turned off for debug builds only.
+/// and erase. mlx's buffer cache keeps its buffers in such a container, so with a model
+/// loaded the check takes a large share of a debug build's CPU. `fast` keeps the bounds
+/// checks. The define comes after Swift Build's own on the command line, so it wins;
+/// clang's warning about the expected redefinition is turned off for debug builds only.
 let debugWithFastLibcxxHardening: [CXXSetting] = [
     .define(
         "_LIBCPP_HARDENING_MODE", to: "_LIBCPP_HARDENING_MODE_FAST",
@@ -247,7 +258,7 @@ let noCudaCmlxExcludes = [
 
             ] + noMetalCmlxExcludes + noCudaCmlxExcludes
 
-        cxxSettings = [releaseWithoutDebugChecks]
+        cxxSettings = [withoutDebugChecks]
 
         linkerSettings = [
             .linkedLibrary("gfortran", .when(platforms: [.linux])),
@@ -304,7 +315,8 @@ let noCudaCmlxExcludes = [
             .define("_METAL_"),
             .define("SWIFTPM_BUNDLE", to: "\"mlx-swift_Cmlx\""),
             .define("METAL_PATH", to: "\"default.metallib\""),
-            releaseWithoutDebugChecks,
+            withoutDebugChecks,
+            optimizedInDebug,
         ] + debugWithFastLibcxxHardening
 
     let linkerSettings: [LinkerSetting] = [

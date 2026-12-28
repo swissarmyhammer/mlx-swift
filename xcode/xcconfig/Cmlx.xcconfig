@@ -13,11 +13,11 @@ USER_HEADER_SEARCH_PATHS = $(SRCROOT)/../Source/Cmlx/mlx-c $(SRCROOT)/../Source/
 
 MTL_COMPILER_FLAGS = -Wall -Wextra -fno-fast-math -Wno-c++17-extensions -Wno-c++20-extensions
 
-CMLX_PREPROCESSOR_DEFINITIONS = _METAL_=1 SWIFTPM_BUNDLE=\"com.apple.mlx.Cmlx\" MLX_VERSION=\"0.32.0\" MLX_USE_ACCELERATE=1 METAL_PATH=\"default.metallib\" ACCELERATE_NEW_LAPACK=1 MLX_USE_JACCL=1
-GCC_PREPROCESSOR_DEFINITIONS = $(CMLX_PREPROCESSOR_DEFINITIONS)
+// NDEBUG leaves out mlx's debug-only checks in each configuration, as Package.swift does.
+GCC_PREPROCESSOR_DEFINITIONS = _METAL_=1 SWIFTPM_BUNDLE=\"com.apple.mlx.Cmlx\" MLX_VERSION=\"0.32.0\" MLX_USE_ACCELERATE=1 METAL_PATH=\"default.metallib\" ACCELERATE_NEW_LAPACK=1 MLX_USE_JACCL=1 NDEBUG=1
 
-// Leave out mlx's debug-only checks in release builds, as its CMake build does.
-GCC_PREPROCESSOR_DEFINITIONS[config=Release] = $(CMLX_PREPROCESSOR_DEFINITIONS) NDEBUG=1
+// Optimise mlx's code in debug builds too, as Package.swift does.
+GCC_OPTIMIZATION_LEVEL[config=Debug] = 3
 
 // Lower libc++ hardening in debug builds from `debug` to `fast`, as Package.swift does: the
 // `debug` mode checks the red-black tree invariant, in O(n), on every std::map and std::set
